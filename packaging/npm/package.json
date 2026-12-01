@@ -1,0 +1,31 @@
+{
+  "name": "@jam-lang/jam",
+  "version": "0.1.0",
+  "description": "Parser for Jam, the programmable YAML superset for CI/CD",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    }
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "wasm/jam_wasm.js",
+    "wasm/jam_wasm.d.ts",
+    "wasm/jam_wasm_bg.wasm"
+  ],
+  "scripts": {
+    "build": "wasm-pack build ../../crates/jam_wasm --release --target nodejs --no-pack --out-dir ../../packaging/npm/wasm --out-name jam_wasm",
+    "test": "pnpm run build && vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2",
+    "wasm-pack": "^0.15.1"
+  }
+}

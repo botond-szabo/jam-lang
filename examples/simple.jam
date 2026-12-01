@@ -1,10 +1,55 @@
 @jam 2.1
 
 @import "gh:actions/checkout.v4"
-@import "orb:circleci/node.v5.2.1"
+@import "orb:circleci/node.v5.2.1" as node
+
+name: CI
 
 on: [push, pull_request]
 
-jobs:
+env:
+    NODE_ENV: test
 
-workflows
+jobs:
+    for os in [ubuntu, macos, windows] {
+        test-{{ os }}:
+            runs-on: {{ os }}-latest
+
+            steps:
+                - @checkout()
+
+                - @node(
+                    node-version: 20,
+                    cache: npm
+                )
+
+                if runner.os == "windows" {
+                    - run:
+                        command: choco install make
+                        context: call this
+                }
+
+                elif runner.os == "macos"
+                    - run: brew install make
+
+                else
+                    - run: sudo apt-get install -y make
+
+                - run: npm ci
+
+                - run: npm test
+                shell: {{ "pwsh" if runner.os == "windows" else "bash" }}
+    }
+
+    if git.branch == "main" and git.event == "push" {
+        deploy:
+            needs: [test-ubuntu, test-macos, test-windows]
+            runs-on: ubuntu-latest
+
+            steps:
+                - @checkout()
+
+                - run: ./deploy.sh --target {{ env.DEPLOY_TARGET }}
+                  env:
+                      DEPLOY_KEY: {{ secrets.DEPLOY_KEY }}
+    }

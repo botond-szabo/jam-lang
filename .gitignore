@@ -12,3 +12,6 @@ rustc-ice-*.txt
 .idea/
 
 mise.toml
+
+node_modules
+packaging/npm/wasm

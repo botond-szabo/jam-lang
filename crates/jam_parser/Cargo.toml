@@ -12,6 +12,7 @@ workspace = true
 [dependencies]
 jam_ast = { workspace = true }
 jam_lexer = { workspace = true }
+thiserror = { workspace = true }
 
 [dev-dependencies]
 indoc = { workspace = true }
