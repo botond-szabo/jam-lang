@@ -1,0 +1,17 @@
+[package]
+name = "jam_parser"
+description = "Lexer and parser for the Jam language"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+jam_ast = { workspace = true }
+jam_lexer = { workspace = true }
+
+[dev-dependencies]
+indoc = { workspace = true }

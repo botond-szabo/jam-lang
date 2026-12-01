@@ -1,0 +1,2 @@
+[alias]
+wasm = "build --package jam_wasm --target wasm32-unknown-unknown --profile wasm-release"

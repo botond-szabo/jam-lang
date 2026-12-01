@@ -1,0 +1,13 @@
+[package]
+name = "jam_ast"
+description = "Syntax tree definitions for the Jam language"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { workspace = true }
