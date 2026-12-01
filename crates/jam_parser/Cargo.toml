@@ -12,6 +12,8 @@ workspace = true
 [dependencies]
 jam_ast = { workspace = true }
 jam_lexer = { workspace = true }
+lenient_semver = { workspace = true }
+semver = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]

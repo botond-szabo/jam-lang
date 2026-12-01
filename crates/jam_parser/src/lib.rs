@@ -2,11 +2,11 @@ mod config;
 mod error;
 mod parser;
 
+pub use config::ParserConfig;
 pub use error::ParseError;
 
 use jam_ast::Document;
 
-use crate::config::ParserConfig;
 use crate::parser::Parser;
 
 #[derive(Debug)]
@@ -16,7 +16,11 @@ pub struct ParseResult {
 }
 
 pub fn parse(source: &str) -> ParseResult {
-  Parser::new(source, ParserConfig::default()).parse()
+  parse_with_config(source, ParserConfig::default())
+}
+
+pub fn parse_with_config(source: &str, config: ParserConfig) -> ParseResult {
+  Parser::new(source, config).parse()
 }
 
 #[cfg(test)]
@@ -46,8 +50,8 @@ mod tests {
     let source = indoc! {r#"
             @jam 2.1
 
-            @import "gh:actions/checkout.v4"
-            @import "orb:circleci/node.v5.2.1" as node
+            @import "gh:actions/checkout.4.0.0"
+            @import "orb:circleci/node.5.2.1" as node
         "#};
 
     let result = parse(source);
@@ -59,17 +63,17 @@ mod tests {
         version: Some(JamVersion { major: 2, minor: 1 }),
         imports: vec![
           Import {
-            source: ImportSource::Action,
+            source: Some(ImportSource::Action),
             namespace: "actions".to_string(),
             name: "checkout".to_string(),
-            version: "v4".to_string(),
+            version: semver::Version::new(4, 0, 0),
             alias: None,
           },
           Import {
-            source: ImportSource::Orb,
+            source: Some(ImportSource::Orb),
             namespace: "circleci".to_string(),
             name: "node".to_string(),
-            version: "v5.2.1".to_string(),
+            version: semver::Version::new(5, 2, 1),
             alias: Some("node".to_string()),
           },
         ],
@@ -102,7 +106,7 @@ mod tests {
   fn version_is_optional() {
     assert_eq!(version(""), None);
     assert_eq!(version("name: hello"), None);
-    assert_eq!(version("@import \"gh:actions/checkout@v4\""), None);
+    assert_eq!(version("@import \"gh:actions/checkout.4.0.0\""), None);
   }
 
   #[test]
@@ -155,5 +159,98 @@ mod tests {
         ParseError::UnexpectedAfterVersion("extra".to_string()),
       ]
     );
+  }
+
+  #[test]
+  fn import_versions_accept_lenient_semver() {
+    for (input, normalized) in [
+      ("v4", "4.0.0"),
+      ("4.0", "4.0.0"),
+      ("v5.2.1", "5.2.1"),
+      ("1.2.3.4.5", "1.2.3+4.5"),
+      ("1.2.3-rc.1+build.5", "1.2.3-rc.1+build.5"),
+    ] {
+      let source = format!("@import \"gh:actions/checkout.{input}\"");
+      let result = parse(&source);
+      assert!(result.errors.is_empty(), "{:?}", result.errors);
+      assert_eq!(result.document.imports[0].version.to_string(), normalized);
+    }
+
+    for version in ["latest", "-1"] {
+      let source = format!("@import \"gh:actions/checkout.{version}\"");
+      let result = parse(&source);
+      assert_eq!(
+        result.errors,
+        vec![ParseError::InvalidImportVersion(version.to_string())],
+        "{source}"
+      );
+      assert!(result.document.imports.is_empty());
+    }
+  }
+
+  #[test]
+  fn jam_versions_remain_major_minor_only() {
+    assert_eq!(
+      version("@jam 0002.001"),
+      Some(JamVersion { major: 2, minor: 1 })
+    );
+    assert_eq!(
+      version("@jam 4294967295.0"),
+      Some(JamVersion {
+        major: u32::MAX,
+        minor: 0,
+      })
+    );
+    for source in [
+      "@jam v2",
+      "@jam 2.1.3",
+      "@jam 2.",
+      "@jam 4294967296",
+      "@jam 2.4294967296",
+    ] {
+      let errors = parse(source).errors;
+      assert_eq!(errors.len(), 1, "{source}");
+      assert!(matches!(errors[0], ParseError::InvalidVersion(_)), "{source}");
+    }
+  }
+
+  #[test]
+  fn sourceless_imports_obey_configuration() {
+    let source = "@import \"actions/checkout.4.0.0\"";
+    let result = parse(source);
+    assert!(result.errors.is_empty(), "{:?}", result.errors);
+    assert_eq!(result.document.imports[0].source, None);
+
+    let result = parse_with_config(
+      source,
+      ParserConfig {
+        allow_sourceless_imports: false,
+      },
+    );
+    assert_eq!(result.errors, vec![ParseError::MissingImportSource]);
+  }
+
+  #[test]
+  fn malformed_imports_report_errors() {
+    for (source, error) in [
+      (
+        "@import \"other:actions/checkout.1.2.3\"",
+        ParseError::UnknownImportSource("other".to_string()),
+      ),
+      (
+        "@import \"gh:checkout.1.2.3\"",
+        ParseError::InvalidImport("gh:checkout.1.2.3".to_string()),
+      ),
+      (
+        "@import \"gh:actions/checkout.1.2.3\" as",
+        ParseError::MissingImportAlias,
+      ),
+      (
+        "@import \"gh:actions/checkout.1.2.3\" extra",
+        ParseError::UnexpectedAfterImport("extra".to_string()),
+      ),
+    ] {
+      assert_eq!(parse(source).errors, vec![error], "{source}");
+    }
   }
 }

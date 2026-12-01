@@ -11,12 +11,27 @@ pub enum ParseError {
   #[error("unexpected `{0}` after the @jam version")]
   UnexpectedAfterVersion(String),
 
-  #[error("@import needs a quoted package string, like `@import \"gh:actions/checkout.v4\"`")]
+  #[error("@import needs a quoted package string, like `@import \"gh:actions/checkout.4.0.0\"`")]
   ImportNeedsString,
 
   #[error("the @import string is missing its closing quote")]
   MissingClosingQuote,
 
-  #[error("@import needs a source, like `gh:` in `@import \"gh:actions/checkout.v4\"`")]
+  #[error("@import needs a source, like `gh:` in `@import \"gh:actions/checkout.4.0.0\"`")]
   MissingImportSource,
+
+  #[error("unknown import source `{0}`")]
+  UnknownImportSource(String),
+
+  #[error("invalid import `{0}`: expected `namespace/name.version`")]
+  InvalidImport(String),
+
+  #[error("invalid import version `{0}`: expected a version like `4` or `4.0.0`")]
+  InvalidImportVersion(String),
+
+  #[error("@import needs an alias after `as`")]
+  MissingImportAlias,
+
+  #[error("unexpected `{0}` after the @import")]
+  UnexpectedAfterImport(String),
 }

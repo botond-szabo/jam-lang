@@ -10,4 +10,5 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+semver = { workspace = true }
 serde = { workspace = true }

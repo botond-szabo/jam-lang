@@ -1,5 +1,5 @@
 pub use jam_ast as ast;
-pub use jam_parser::{ParseError, ParseResult, parse};
+pub use jam_parser::{ParseError, ParseResult, ParserConfig, parse, parse_with_config};
 
 use jam_ast::Document;
 use serde::Serialize;
@@ -49,6 +49,14 @@ mod tests {
     assert_eq!(
       parse_to_json("@jam"),
       r#"{"document":{"version":null,"imports":[]},"errors":["@jam needs a version, like `@jam 1` or `@jam 2.1`"]}"#
+    );
+  }
+
+  #[test]
+  fn import_version_is_a_string_in_json() {
+    assert_eq!(
+      parse_to_json("@import \"gh:actions/checkout.1.2.3-rc.1+build.5\""),
+      r#"{"document":{"version":null,"imports":[{"source":"action","namespace":"actions","name":"checkout","version":"1.2.3-rc.1+build.5","alias":null}]},"errors":[]}"#
     );
   }
 }

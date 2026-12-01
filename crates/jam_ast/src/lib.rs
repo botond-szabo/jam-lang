@@ -1,3 +1,4 @@
+use semver::Version;
 use serde::Serialize;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -22,9 +23,10 @@ pub enum ImportSource {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Import {
-  pub source: ImportSource,
+  pub source: Option<ImportSource>,
   pub namespace: String,
   pub name: String,
-  pub version: String,
+  /// The normalized version; the original import text is not retained.
+  pub version: Version,
   pub alias: Option<String>,
 }

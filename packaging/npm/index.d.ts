@@ -6,7 +6,7 @@ export interface JamVersion {
 export type ImportSource = "action" | "orb" | "docker";
 
 export interface Import {
-  source: ImportSource;
+  source: ImportSource | null;
   namespace: string;
   name: string;
   version: string;

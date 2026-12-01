@@ -1,4 +1,7 @@
-use jam_ast::{Document, Import, JamVersion};
+mod import;
+mod version;
+
+use jam_ast::{Document, JamVersion};
 use jam_lexer::{Lexer, Token, TokenKind};
 
 use crate::config::ParserConfig;
@@ -33,7 +36,21 @@ impl<'a> Parser<'a> {
 
     let version: Option<JamVersion> = self.parse_version();
 
-    let imports: Vec<Import> = self.parse_import().into_iter().collect();
+    let mut imports = Vec::new();
+    loop {
+      while matches!(self.current.kind, TokenKind::Newline | TokenKind::Comment) {
+        self.advance();
+      }
+
+      if !self.at_directive("import") {
+        break;
+      }
+
+      match self.parse_import() {
+        Some(import) => imports.push(import),
+        None => break,
+      }
+    }
 
     ParseResult {
       document: Document { version, imports },
@@ -41,82 +58,15 @@ impl<'a> Parser<'a> {
     }
   }
 
-  fn parse_version(&mut self) -> Option<JamVersion> {
+  fn at_directive(&self, name: &str) -> bool {
     if self.current.kind != TokenKind::At {
-      return None;
+      return false;
     }
 
-    self.advance();
+    let remaining: &str = &self.source[self.current.end..];
+    let token: Token = Lexer::new(remaining).next_token();
 
-    if self.current.kind != TokenKind::Word || self.current_text() != "jam" {
-      return None;
-    }
-
-    self.advance();
-
-    if !matches!(self.current.kind, TokenKind::Word | TokenKind::Integer) {
-      self.errors.push(ParseError::MissingVersion);
-
-      return None;
-    }
-
-    let text: &str = self.current_text();
-    let version: Option<JamVersion> = parse_version_number(text);
-
-    if version.is_none() {
-      self
-        .errors
-        .push(ParseError::InvalidVersion(text.to_string()));
-    }
-
-    self.advance();
-
-    if !matches!(self.current.kind, TokenKind::Newline | TokenKind::Eof) {
-      self.errors.push(ParseError::UnexpectedAfterVersion(
-        self.current_text().to_string(),
-      ));
-    }
-
-    version
-  }
-
-  fn parse_import(&mut self) -> Option<Import> {
-    if self.current.kind != TokenKind::At {
-      return None;
-    }
-
-    self.advance();
-
-    if !self.consume_word("import") {
-      return None;
-    }
-
-    if self.current.kind != TokenKind::String {
-      self.errors.push(ParseError::ImportNeedsString);
-      return None;
-    }
-
-    let text: &str = self.current_text();
-    let import_text = text
-      .strip_prefix('"')
-      .and_then(|s| s.strip_suffix('"'))
-      .or_else(|| text.strip_prefix('\'').and_then(|s| s.strip_suffix('\'')));
-
-    let Some(import_text) = import_text else {
-      self.errors.push(ParseError::MissingClosingQuote);
-      return None;
-    };
-
-    let has_source: bool = import_text.contains(':');
-
-    if !has_source && !self.config.allow_sourceless_imports {
-      self.errors.push(ParseError::MissingImportSource);
-      return None;
-    }
-
-    self.advance();
-
-    None
+    token.kind == TokenKind::Word && token.text(remaining) == name
   }
 
   fn current_text(&self) -> &'a str {
@@ -138,26 +88,6 @@ impl<'a> Parser<'a> {
   }
 }
 
-fn parse_version_number(text: &str) -> Option<JamVersion> {
-  let (major, minor) = match text.split_once('.') {
-    Some((major, minor)) => (major, minor),
-    None => (text, "0"),
-  };
-
-  Some(JamVersion {
-    major: parse_version_part(major)?,
-    minor: parse_version_part(minor)?,
-  })
-}
-
-fn parse_version_part(text: &str) -> Option<u32> {
-  if text.is_empty() || !text.bytes().all(|b| b.is_ascii_digit()) {
-    return None;
-  }
-
-  text.parse().ok()
-}
-
 #[cfg(test)]
 mod tests {
   use super::*;
@@ -170,7 +100,7 @@ mod tests {
     assert_eq!(parser.errors, vec![ParseError::ImportNeedsString]);
     assert_eq!(
       parser.errors[0].to_string(),
-      "@import needs a quoted package string, like `@import \"gh:actions/checkout.v4\"`"
+      "@import needs a quoted package string, like `@import \"gh:actions/checkout.4.0.0\"`"
     );
   }
 

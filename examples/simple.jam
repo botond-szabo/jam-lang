@@ -2,6 +2,7 @@
 
 @import "gh:actions/checkout.v4"
 @import "orb:circleci/node.v5.2.1" as node
+@import "ghcr.io/org/custom-postgres.v16" as pg
 
 name: CI
 
@@ -38,7 +39,7 @@ jobs:
                 - run: npm ci
 
                 - run: npm test
-                shell: {{ "pwsh" if runner.os == "windows" else "bash" }}
+                  shell: {{ "pwsh" if runner.os == "windows" else "bash" }}
     }
 
     if git.branch == "main" and git.event == "push" {
@@ -52,4 +53,22 @@ jobs:
                 - run: ./deploy.sh --target {{ env.DEPLOY_TARGET }}
                   env:
                       DEPLOY_KEY: {{ secrets.DEPLOY_KEY }}
+    }
+
+    else if git.branch == "test" or git.branch == "tester" {
+        deploy:
+            needs: [test-macos]
+            runs-on: ubuntu-latest
+
+            steps:
+                - @checkout()
+
+                - name: Make script executable and run
+                  run: |-
+                    chmod +x ./scripts/my-script.sh
+                    ./scripts/my-script.sh
+
+                - run: ./deploy.sh --target {{ env.DEPLOY_TARGET }} --dry-run
+                  env:
+                    DEPLOY_KEY: {{ secrets.DEPLOY_KEY }}
     }
